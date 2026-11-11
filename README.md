@@ -1,4 +1,4 @@
-# Dormancy Under the Microscope
+# Catching Sleeping Malware: Detecting Dormant Processes on Linux via /proc
 
 Operating Systems course project: measuring how much of a malware sleep a Linux defender can see.
 
