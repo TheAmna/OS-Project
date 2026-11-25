@@ -1,0 +1,36 @@
+[nanosleep] run=nanosleep_sleeper_baseline_tmp_1 pid=14301 sleeping 30s
+[nanosleep] run=nanosleep_sleeper_baseline_home_1 pid=14302 sleeping 30s
+[chunked] run=chunked_sleep_chunk50ms_tmp_1 pid=14303 30s in 50ms chunks
+[chunked] run=chunked_sleep_chunk50ms_home_1 pid=14304 30s in 50ms chunks
+[chunked] run=chunked_sleep_chunk1000ms_tmp_1 pid=14307 30s in 1000ms chunks
+[chunked] run=chunked_sleep_chunk200ms_home_1 pid=14306 30s in 200ms chunks
+[chunked] run=chunked_sleep_chunk1000ms_home_1 pid=14308 30s in 1000ms chunks
+[chunked] run=chunked_sleep_chunk200ms_tmp_1 pid=14305 30s in 200ms chunks
+[mimic] run=mimic_daemon_mimic1s_tmp_1 pid=14311 30s, polling every 1000ms
+[decoy_io] run=decoy_io_decoy4k_home_1 pid=14310 30s, 4096 bytes every 1000ms
+[decoy_io] run=decoy_io_decoy4k_tmp_1 pid=14309 30s, 4096 bytes every 1000ms
+[mimic] run=mimic_daemon_mimic1s_home_1 pid=14312 30s, polling every 1000ms
+[nanosleep] run=nanosleep_sleeper_baseline_tmp_2 pid=14675 sleeping 30s
+[chunked] run=chunked_sleep_chunk50ms_tmp_2 pid=14677 30s in 50ms chunks
+[nanosleep] run=nanosleep_sleeper_baseline_home_2 pid=14676 sleeping 30s
+[chunked] run=chunked_sleep_chunk50ms_home_2 pid=14678 30s in 50ms chunks
+[chunked] run=chunked_sleep_chunk200ms_tmp_2 pid=14679 30s in 200ms chunks
+[chunked] run=chunked_sleep_chunk1000ms_tmp_2 pid=14681 30s in 1000ms chunks
+[chunked] run=chunked_sleep_chunk200ms_home_2 pid=14680 30s in 200ms chunks
+[decoy_io] run=decoy_io_decoy4k_tmp_2 pid=14683 30s, 4096 bytes every 1000ms
+[chunked] run=chunked_sleep_chunk1000ms_home_2 pid=14682 30s in 1000ms chunks
+[decoy_io] run=decoy_io_decoy4k_home_2 pid=14684 30s, 4096 bytes every 1000ms
+[mimic] run=mimic_daemon_mimic1s_home_2 pid=14686 30s, polling every 1000ms
+[mimic] run=mimic_daemon_mimic1s_tmp_2 pid=14685 30s, polling every 1000ms
+[nanosleep] run=nanosleep_sleeper_baseline_tmp_3 pid=15041 sleeping 30s
+[nanosleep] run=nanosleep_sleeper_baseline_home_3 pid=15042 sleeping 30s
+[chunked] run=chunked_sleep_chunk50ms_tmp_3 pid=15043 30s in 50ms chunks
+[chunked] run=chunked_sleep_chunk200ms_home_3 pid=15046 30s in 200ms chunks
+[chunked] run=chunked_sleep_chunk50ms_home_3 pid=15044 30s in 50ms chunks
+[chunked] run=chunked_sleep_chunk200ms_tmp_3 pid=15045 30s in 200ms chunks
+[chunked] run=chunked_sleep_chunk1000ms_tmp_3 pid=15047 30s in 1000ms chunks
+[chunked] run=chunked_sleep_chunk1000ms_home_3 pid=15048 30s in 1000ms chunks
+[decoy_io] run=decoy_io_decoy4k_home_3 pid=15050 30s, 4096 bytes every 1000ms
+[mimic] run=mimic_daemon_mimic1s_home_3 pid=15052 30s, polling every 1000ms
+[mimic] run=mimic_daemon_mimic1s_tmp_3 pid=15051 30s, polling every 1000ms
+[decoy_io] run=decoy_io_decoy4k_tmp_3 pid=15049 30s, 4096 bytes every 1000ms
