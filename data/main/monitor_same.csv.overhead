@@ -1,0 +1,2 @@
+observer,cpu_s,wall_s,cpu_pct,maxrss_mb,samples,rows
+same,5.976,1142.198,0.523,1.89,1143,41826

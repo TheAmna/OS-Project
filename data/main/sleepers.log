@@ -1,0 +1,50 @@
+[nanosleep] run=nanosleep_30_1 pid=3304 sleeping 30s
+[timerfd] run=timerfd_30_1 pid=3305 sleeping 30s
+[trigger_file] run=trigger_file_30_1 pid=3308 waiting for /tmp/sleepmon/trigger_30_1
+[futex] run=futex_30_1 pid=3306 sleeping 30s
+[poll] run=poll_30_1 pid=3307 sleeping 30s
+[nanosleep] run=nanosleep_30_2 pid=3660 sleeping 30s
+[timerfd] run=timerfd_30_2 pid=3661 sleeping 30s
+[futex] run=futex_30_2 pid=3662 sleeping 30s
+[poll] run=poll_30_2 pid=3663 sleeping 30s
+[trigger_file] run=trigger_file_30_2 pid=3664 waiting for /tmp/sleepmon/trigger_30_2
+[nanosleep] run=nanosleep_30_3 pid=4018 sleeping 30s
+[timerfd] run=timerfd_30_3 pid=4019 sleeping 30s
+[trigger_file] run=trigger_file_30_3 pid=4022 waiting for /tmp/sleepmon/trigger_30_3
+[futex] run=futex_30_3 pid=4020 sleeping 30s
+[poll] run=poll_30_3 pid=4021 sleeping 30s
+[nanosleep] run=nanosleep_30_4 pid=4355 sleeping 30s
+[timerfd] run=timerfd_30_4 pid=4356 sleeping 30s
+[trigger_file] run=trigger_file_30_4 pid=4359 waiting for /tmp/sleepmon/trigger_30_4
+[futex] run=futex_30_4 pid=4357 sleeping 30s
+[poll] run=poll_30_4 pid=4358 sleeping 30s
+[nanosleep] run=nanosleep_30_5 pid=4708 sleeping 30s
+[poll] run=poll_30_5 pid=4711 sleeping 30s
+[timerfd] run=timerfd_30_5 pid=4709 sleeping 30s
+[futex] run=futex_30_5 pid=4710 sleeping 30s
+[trigger_file] run=trigger_file_30_5 pid=4712 waiting for /tmp/sleepmon/trigger_30_5
+[nanosleep] run=nanosleep_180_1 pid=5066 sleeping 180s
+[timerfd] run=timerfd_180_1 pid=5067 sleeping 180s
+[poll] run=poll_180_1 pid=5069 sleeping 180s
+[futex] run=futex_180_1 pid=5068 sleeping 180s
+[trigger_file] run=trigger_file_180_1 pid=5070 waiting for /tmp/sleepmon/trigger_180_1
+[timerfd] run=timerfd_180_2 pid=6450 sleeping 180s
+[nanosleep] run=nanosleep_180_2 pid=6449 sleeping 180s
+[futex] run=futex_180_2 pid=6451 sleeping 180s
+[trigger_file] run=trigger_file_180_2 pid=6453 waiting for /tmp/sleepmon/trigger_180_2
+[poll] run=poll_180_2 pid=6452 sleeping 180s
+[nanosleep] run=nanosleep_180_3 pid=7801 sleeping 180s
+[futex] run=futex_180_3 pid=7803 sleeping 180s
+[timerfd] run=timerfd_180_3 pid=7802 sleeping 180s
+[poll] run=poll_180_3 pid=7804 sleeping 180s
+[trigger_file] run=trigger_file_180_3 pid=7805 waiting for /tmp/sleepmon/trigger_180_3
+[nanosleep] run=nanosleep_180_4 pid=9173 sleeping 180s
+[timerfd] run=timerfd_180_4 pid=9174 sleeping 180s
+[futex] run=futex_180_4 pid=9175 sleeping 180s
+[poll] run=poll_180_4 pid=9176 sleeping 180s
+[trigger_file] run=trigger_file_180_4 pid=9177 waiting for /tmp/sleepmon/trigger_180_4
+[nanosleep] run=nanosleep_180_5 pid=10535 sleeping 180s
+[timerfd] run=timerfd_180_5 pid=10536 sleeping 180s
+[futex] run=futex_180_5 pid=10537 sleeping 180s
+[poll] run=poll_180_5 pid=10538 sleeping 180s
+[trigger_file] run=trigger_file_180_5 pid=10539 waiting for /tmp/sleepmon/trigger_180_5
