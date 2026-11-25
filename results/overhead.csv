@@ -1,0 +1,4 @@
+observer,n_runs,cpu_pct_mean,cpu_pct_ci_low,cpu_pct_ci_high,maxrss_mb_mean,maxrss_mb_ci_low,maxrss_mb_ci_high
+other,3,0.272,0.155,0.389,1.76,1.74,1.77
+root,3,0.562,0.406,0.719,1.98,1.98,1.98
+same,3,0.506,0.401,0.611,1.93,1.76,2.1
