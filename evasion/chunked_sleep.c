@@ -1,9 +1,5 @@
-/*
- * chunked_sleep.c - EVASION TRICK 1: many short sleeps instead of one long one.
- * After every chunk the program does a tiny bit of CPU work (-k microseconds)
- * so that it never looks like one uninterrupted sleep.
- * Ground-truth: method=chunked, variant=evasive, param=chunk_ms=..;work_us=..
- */
+// chunked_sleep.c - Evasion 1 (chunked sleep): many short sleeps with brief
+// CPU work (-k us) between chunks; ground truth: method=chunked, variant=evasive.
 #include "../sleepers/common.h"
 
 int main(int argc, char **argv)
