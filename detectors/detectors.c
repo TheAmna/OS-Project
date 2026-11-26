@@ -2,7 +2,7 @@
  * detectors.c - turns the monitor's CSV into alerts (three detectors).
  *
  *   (a) naive_X       : alert when a process has been asleep > X seconds
- *   (b) born_dormant  : weighted score of three signals (see README)
+ *   (b) born_dormant  : weighted score of three signals
  *   (c) tree          : decision tree trained offline (tree_rules.h)
  *
  * The program replays a monitor CSV row by row, in time order, exactly as a
@@ -13,9 +13,7 @@
  * Run:   bin/detectors -i data/main/monitor_root.csv -o data/main/alerts_root.csv \
  *                      [-f features.csv] [-n 5,10,20,30,60] [-m 3] [-c 5] [-s 16384] [-w 2.5]
  *
- * "asleep" = the process is in state S AND its CPU ticks have not changed
- * since asleep_s started counting (so a process that wakes briefly and uses
- * CPU starts counting from zero again).
+ * a process that wakes briefly and uses CPU starts counting from zero again.
  */
 #define _GNU_SOURCE
 #include <getopt.h>
@@ -113,7 +111,7 @@ static int parse_row(char *line, row_t *r)
 
 static int starts_with(const char *s, const char *p) { return strncmp(s, p, strlen(p)) == 0; }
 
-/* ---- signal 2: is the process waiting in a timer / timeout-capable call? ---- */
+/* signal 2: is the process waiting in a timer*/
 static int is_sleep_syscall(long nr)
 {
     return
@@ -147,7 +145,7 @@ static int timer_wait(const row_t *r)
     return known ? 0 : -1;
 }
 
-/* ---- signal 3: suspicious origin ---- */
+/* signal 3: suspicious origin*/
 static int origin_flag(const row_t *r)
 {
     const char *path = strcmp(r->exe, "-") != 0 ? r->exe : r->cmd0;
@@ -239,7 +237,7 @@ int main(int argc, char **argv)
         p->last_cpu = cpu;
         double asleep_s = (r.state == 'S' && p->idle_since >= 0) ? r.ts - p->idle_since : 0;
 
-        /* ---- features ---- */
+        /* features*/
         double f[NFEAT];
         f[F_AGE] = r.ts - r.start_epoch;
         f[F_ASLEEP] = asleep_s;
@@ -262,7 +260,7 @@ int main(int argc, char **argv)
         }
         if (r.state != 'S') continue;                       /* detectors look at sleepers */
 
-        /* ---- (a) naive rule, several thresholds ---- */
+        /* naive rule, several thresholds */
         for (int i = 0; i < n_naive; i++) {
             if (!(p->alerted & (1u << i)) && asleep_s >= naive_x[i]) {
                 p->alerted |= 1u << i;
@@ -271,7 +269,7 @@ int main(int argc, char **argv)
             }
         }
 
-        /* ---- (b) born-dormant score ---- */
+        /* born-dormant score*/
         if (!(p->alerted & (1u << 8))) {
             int dormant = asleep_s >= min_dormant && f[F_CPU] <= cpu_max &&
                           (f[F_IO] < 0 || f[F_IO] <= io_max);
@@ -283,7 +281,7 @@ int main(int argc, char **argv)
             }
         }
 
-        /* ---- (c) decision tree ---- */
+        /* decision tree  */
         if (!(p->alerted & (1u << 9)) && tree_predict(obs_index(r.observer), f)) {
             p->alerted |= 1u << 9;
             fprintf(out, "%.3f,%s,tree,%ld,%llu,%s,%s,%.1f,\n", r.ts, r.observer, r.pid,

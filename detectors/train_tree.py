@@ -31,7 +31,7 @@ from sklearn.tree import DecisionTreeClassifier, export_text
 
 FEATURES = ["age_s", "asleep_s", "cpu_ticks", "io_bytes", "syscalls", "vol_ctxt",
             "nonvol_ctxt", "nthreads", "timer_wait", "timerfd_ms", "sleep_req_ms",
-            "origin", "ppid1"]                       # must match FEAT_NAMES in detectors.c
+            "origin", "ppid1"]                       
 OBSERVERS = ["other", "same", "root"]
 METHODS = ["nanosleep", "timerfd", "futex", "poll", "trigger_file"]
 
@@ -53,7 +53,7 @@ def label_main(df, gt):
     for _, g in gt.iterrows():
         same_pid = (df["pid"] == g["pid"]) & (df["ts"] >= g["start_epoch"] - 2)
         if g["variant"] != "plain":
-            df.loc[same_pid, "label"] = -1                      # evasive: not for training
+            df.loc[same_pid, "label"] = -1                      
             continue
         before = same_pid & (df["ts"] <= g["wake_epoch"])
         after = same_pid & (df["ts"] > g["wake_epoch"])
