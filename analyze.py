@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
 """
-analyze.py - joins the alert logs with the ground-truth wake times and computes
-every metric of the project. Writes CSV tables, a Markdown observability table
-and PNG figures into results/.
+analyze.py - Matches alert logs with actual wake times to calculate project
+results. Saves CSVs, a Markdown summary table, and charts to results/.
 
-Usage
-  python3 analyze.py                                   # default directories
-  python3 analyze.py --main data/main --benign data/benign data/benign_b \
-                     --evasion data/evasion --out results
+How to run
+  python3 analyze.py                  
+  # run with default folders (add --main, --benign, --evasion, --out if needed)
 
-Metrics (as defined in the work plan)
-  detected_before_wake : yes/no per run (first alert time <= wake time)
-  lead_time_s          : wake time - first alert time, only when positive (+-1 s sampling error)
-  false positives      : alerts on benign processes per hour and per 100 processes
-  overhead             : monitor CPU % and memory (MB)
-Statistics
-  means with 95 % t-confidence intervals; Wilson 95 % intervals for detection rates;
-  exact Poisson 95 % intervals for (small) false-positive counts.
+What it measures
+  detected_before_wake : Did it alert before waking? (yes/no, first alert <= wake time)
+  lead_time_s          : How early it alerted in seconds (wake time - first alert, if > 0; +-1s margin)
+  false positives      : Wrong alerts on normal processes (per hour and per 100 processes)
+  overhead             : How much CPU % and memory (MB) the monitor uses
+
+Stats used
+  95% t-intervals for averages; Wilson 95% intervals for detection rates;
+  exact Poisson 95% intervals for low false-positive counts.
 """
 import argparse
 import glob
@@ -35,7 +34,7 @@ BASE_DETECTORS = ["naive_5", "naive_10", "naive_20", "naive_30", "naive_60", "bo
 EXCLUDE_COMM = ("monitor", "sleepmon-monito")        # our own monitors are not "benign workload"
 
 
-# ----------------------------------------------------------------- statistics
+# stats
 def wilson(k, n, z=1.96):
     if n == 0:
         return float("nan"), float("nan")
@@ -64,7 +63,7 @@ def poisson_ci(k, alpha=0.05):
     return lo, hi
 
 
-# --------------------------------------------------------------------- loading
+#loading data (csv)
 def read_csv(path, **kw):
     return pd.read_csv(path, **kw) if os.path.exists(path) else None
 
@@ -98,7 +97,7 @@ def detector_names(*alert_dicts):
     return sorted(names, key=key)
 
 
-# ------------------------------------------------------------------ detection
+#detection
 def detection_runs(gt, alerts, detectors):
     """One row per run x observer x detector."""
     rows = []
@@ -135,7 +134,6 @@ def summarize(runs, by):
     return pd.DataFrame(rows)
 
 
-# --------------------------------------------------------------- observability
 FIELDS = [
     ("wchan", lambda d: ~d["wchan"].astype(str).isin(["-", "0"])),
     ("io", lambda d: d["rchar"] >= 0),
@@ -147,6 +145,7 @@ FIELDS = [
 ]
 
 
+# Check which monitor fields have valid data across runs
 def observability(gt, main_dir, out_dir):
     plain = gt[gt["variant"] == "plain"]
     detail = []
@@ -187,7 +186,7 @@ def observability(gt, main_dir, out_dir):
     return det
 
 
-# -------------------------------------------------------------- false positives
+# False positives on normal/benign runs 
 def false_positives(benign_dirs, detectors):
     rows = []
     totals = {}
@@ -227,7 +226,7 @@ def row_fp(source, obs, det, k, hours, nproc):
                 fp_per_100_proc_high=round(100 * hi / nproc, 2))
 
 
-# --------------------------------------------------------------------- overhead
+#overhead
 def overhead(dirs):
     rows = []
     for d in dirs:
@@ -249,7 +248,7 @@ def overhead(dirs):
     return pd.DataFrame(out)
 
 
-# ---------------------------------------------------------------------- figures
+#creating figures
 def fig_detection(summary, out_dir):
     s = summary[summary["variant"] == "plain"]
     if s.empty:
@@ -356,7 +355,6 @@ def fig_evasion(ev_summary, out_dir, observer):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--main", default="data/main")
