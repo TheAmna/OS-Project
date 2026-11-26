@@ -1,4 +1,4 @@
-/* futex_sleeper.c - sleeps in FUTEX_WAIT with a timeout (nobody wakes it). */
+//futex_sleeper.c - sleeps in FUTEX_WAIT with a timeout (nobody wakes it). 
 #include "common.h"
 #include <linux/futex.h>
 #include <stdint.h>
@@ -21,10 +21,10 @@ int main(int argc, char **argv)
         if (left <= 0) break;
         struct timespec to = { .tv_sec = (time_t)left,
                                .tv_nsec = (long)((left - (time_t)left) * 1e9) };
-        /* relative timeout, measured on CLOCK_MONOTONIC */
+        //relative timeout measured on CLOCK_MONOTONIC 
         long r = syscall(SYS_futex, &word, FUTEX_WAIT_PRIVATE, 0, &to, NULL, 0);
         if (r == -1 && errno == ETIMEDOUT) break;
-        /* EINTR / EAGAIN: recompute the remaining time and wait again */
+        //EINTR/ EAGAIN: recompute the remaining time and wait again 
     }
 
     double wake = now_epoch();
