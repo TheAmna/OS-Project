@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
-# run_experiments.sh - main experiment: 5 sleep methods x durations x repetitions,
-# watched by three monitors (other user / same user / root).
-#
-#   ./run_experiments.sh                 # 30 s and 180 s, 5 repetitions
-#   DURATIONS="30" REPS=2 ./run_experiments.sh      # quick test
-#
-# Output (data/main/): ground_truth.csv, monitor_<observer>.csv(+.overhead),
-#                      alerts_<observer>.csv, features_<observer>.csv
-# All five methods of one (duration, repetition) run at the same time to save time.
+# Main experiment: 5 sleep methods x durations x reps across 3 monitor privileges.
+# Usage:
+#   ./run_experiments.sh                      # default: 30s & 180s, 5 reps
+#   DURATIONS="30" REPS=2 ./run_experiments.sh  # quick run
+# Runs all 5 methods concurrently per (duration, rep) and saves outputs to data/main/.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
 
@@ -41,12 +37,12 @@ for dur in $DURATIONS; do
         "$WORK/${m}_sleeper" "${args[@]}" 2>>"$OUT/sleepers.log" &
         pids+=($!)
     done
-    ( sleep "$dur"; touch "$trig" ) &           # wakes the trigger-file sleeper
+    ( sleep "$dur"; touch "$trig" ) &  # wakes the trigger file sleeper
     pids+=($!)
     sleep $(( dur + BURN_MS / 1000 + 4 ))
     kill_leftovers "${pids[@]}"
     rm -f "$trig"
-    sleep 3                                     # quiet gap between runs
+    sleep 3 # quiet gap between runs
   done
 done
 
