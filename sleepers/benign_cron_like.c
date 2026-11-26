@@ -1,8 +1,5 @@
-/*
- * benign_cron_like.c - a NORMAL program that behaves like a cron job:
- * sleep for a period, run a short job, repeat until the runtime is over.
- * Used to measure false positives (never logged as malware).
- */
+// benign_cron_like.c - Cron-like benign process: sleeps, runs a brief job,
+// and repeats until runtime ends; used for false-positive baseline testing.
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
@@ -38,7 +35,7 @@ int main(int argc, char **argv)
         struct timespec req = { .tv_sec = period_s }, rem;
         while (nanosleep(&req, &rem) == -1 && errno == EINTR)
             req = rem;
-        /* the "job": read a little, compute a little, write a little */
+        //the job is to read a little, compute a little, write a little 
         char buf[256];
         int fd = open("/proc/loadavg", O_RDONLY);
         if (fd >= 0) { if (read(fd, buf, sizeof buf) < 0) { } close(fd); }
