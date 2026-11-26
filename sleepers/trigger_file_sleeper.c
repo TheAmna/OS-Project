@@ -1,8 +1,5 @@
-/*
- * trigger_file_sleeper.c - CONTROL CASE: no timer at all.
- * Blocks in read() on an inotify descriptor until the file given with -t
- * appears. run_experiments.sh creates that file after `duration` seconds.
- */
+// trigger_file_sleeper.c - Timerless control: blocks on an inotify read()
+//until the file from -t is created (by run_experiments.sh after duration s).
 #include "common.h"
 #include <libgen.h>
 #include <sys/inotify.h>
@@ -33,9 +30,9 @@ int main(int argc, char **argv)
     }
 
     char buf[4096];
-    /* check AFTER adding the watch so we cannot miss the file */
+    // check AFTER adding the watch so we cannot miss the file 
     while (access(c.trigger, F_OK) != 0) {
-        ssize_t r = read(in, buf, sizeof buf);   /* blocks here */
+        ssize_t r = read(in, buf, sizeof buf); //blocks here 
         if (r < 0 && errno != EINTR) { perror("read inotify"); return 1; }
     }
 
