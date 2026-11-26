@@ -1,8 +1,5 @@
-/*
- * benign_polling_loop.c - a NORMAL daemon-like program: wakes every
- * `interval` ms, does a tiny amount of work (reads /proc/self/stat, writes a
- * few bytes), and goes back to poll(). Never logged as malware.
- */
+// benign_polling_loop.c - Benign polling daemon: wakes every interval ms,
+// reads /proc/self/stat, writes a few bytes, and re-enters poll().
 #include <fcntl.h>
 #include <getopt.h>
 #include <poll.h>
