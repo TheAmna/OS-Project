@@ -1,19 +1,43 @@
-# Catching Sleeping Malware: detecting dormant processes on Linux via `/proc`
+# Catching Sleeping Malware: Detecting Dormant Processes on Linux via /proc
 
-**Research question:** how much of a malware sleep can a Linux defender see, how many seconds
-before wake-up can each sleep method be caught, at what false-positive rate and cost, and can an
-attacker who knows the detector evade it?
+Operating Systems course project: measuring how much of a malware sleep a Linux defender can see.
 
-Everything runs in a GitHub Codespace (Linux, x86-64). The "malware" in this project is **harmless**:
-a program that sleeps, burns the CPU for a bounded time (default 2 s), writes one row to a CSV and
-exits. Nothing touches the network or any other system.
+## Team Members
+- [Adina Naveed](https://github.com/adinanaveed)
+- Ayesha Imran
+- [Amna Ali](https://github.com/TheAmna)
+- Emaan Asad
 
----
+## Project Overview
 
-## 1. Quick start (clean-run test, about 3 minutes)
+Malware often sleeps for minutes before attacking, so that sandboxes and scanners with short time limits give up and mark it as safe ([MITRE ATT&CK T1497.003](https://attack.mitre.org/techniques/T1497/003/) and [T1678 Delay Execution](https://attack.mitre.org/techniques/T1678/)). A sleeping process is not invisible, though: the Linux kernel still tracks it, and `/proc` exposes what the kernel knows.
+
+This is a measurement study, not a new attack. We wrote harmless programs that sleep using five different Linux primitives and then run a short CPU burn. We built a monitor in C that watches every process through `/proc`, and three detectors that try to flag the sleeper **before it wakes up**.
+
+Everything runs in a GitHub Codespace (Linux, x86-64). The "malware" in this project is **harmless**: a program that sleeps, burns the CPU for a bounded time (default 2 s), writes one row to a CSV and exits. Nothing touches the network or any other system.
+
+## Problem Statement
+
+When malware hides by sleeping before it attacks, how much of that sleep can a Linux defender observe, using only `/proc` or with root-level inspection? How many seconds before the process wakes can each sleep method be detected, at what false-positive rate and monitoring cost, and can an attacker who knows the detector evade it?
+
+## Key Results
+
+Measured in one GitHub Codespace (Ubuntu 24.04.5, kernel 6.8, 2 vCPUs, 7.8 GiB RAM): 50 main runs, 1 hour of benign activity, 36 evasion runs.
+
+| Question | Answer |
+|---|---|
+| What can each observer see? | **Other user:** only that the process is asleep and its CPU use. **Same user:** also what it waits on (`wchan`), its I/O, its program path, and the time left on a `timerfd`. **Root:** also the system call and the exact requested sleep length (read from `/proc/PID/mem`). The `trigger_file` program (no timer) cannot be timed by anyone. |
+| How early is it caught? | The born-dormant score and the decision tree flagged every test program within 1–4 s of falling asleep (e.g. ~29 s of warning on a 30-s sleep). Naive rules fire only after their threshold `X`. |
+| False alarms? | Naive rules: 23–29 per hour. Born-dormant score and tree: 0 in one hour (the tree was trained on that same data). |
+| Cost of the defender? | Under 0.6 % of one CPU and about 2 MB of memory (root costs about twice as much as the other user). |
+| Can an attacker evade it? | Yes. The trained tree reduced to "is the program in `/tmp`?". Moving the binary to `~/.cache` evaded both strong detectors, and 50-ms chunked sleeps evaded every naive rule at only 0.6 % CPU cost to the attacker. |
+
+Full tables and figures are in `results/`; the report explains them.
+
+## 1. Quick Start (clean-run test, about 3 minutes)
 
 ```bash
-git clone <repo-url> && cd <repo>
+git clone https://github.com/TheAmna/OS-Project.git && cd OS-Project
 pip install -r requirements.txt        # pandas, numpy, scipy, scikit-learn, matplotlib
 bash scripts/smoke_test.sh             # builds everything and runs a tiny version of every stage
 ```
@@ -24,7 +48,7 @@ of the tiny run is in `results/smoke/`.
 Requirements: `gcc`, `make`, `python3`, and either root or passwordless `sudo` (the monitor is run as
 root and as the user `nobody`). Codespaces provides all of this.
 
-## 2. Full experiment (in this order)
+## 2. Full Experiment (in this order)
 
 | Step | Command | Time | Output |
 |---|---|---|---|
@@ -41,155 +65,6 @@ Useful variants: `DURATIONS="30" REPS=2 ./run_experiments.sh` (quick run),
 `analyze.py --benign data/benign data/benign_machine2`).
 Run the evasion experiment after step 4/5 so the detectors include the trained tree.
 
-## 3. Repository layout
-
-```
-Makefile                  builds everything into bin/
-run_experiments.sh        main experiment: 5 sleep methods x {30,180} s x 5 repetitions, 3 observers
-collect_benign.sh         one hour of benign workload for the false-positive measurement
-analyze.py                joins alerts with ground truth; tables, confidence intervals, figures
-scripts/common.sh         helpers (start/stop the three monitors, copy binaries)
-scripts/run_detectors.sh  runs the detectors on every monitor_<observer>.csv of a data folder
-scripts/smoke_test.sh     3-minute end-to-end check
-sleepers/                 the test programs ("fake malware") and the benign programs
-  common.h                shared helpers + ground-truth logging
-  nanosleep_sleeper.c  timerfd_sleeper.c  futex_sleeper.c  poll_sleeper.c
-  trigger_file_sleeper.c  (control case: no timer at all)
-  benign_cron_like.c      benign_polling_loop.c
-monitor/monitor.c         the /proc monitor (one CSV row per process per second)
-detectors/
-  detectors.c             naive rule, born-dormant score, decision tree (replays a monitor CSV)
-  tree_rules.h            the tree as C if/else rules (generated by train_tree.py)
-  train_tree.py           offline training + leave-one-method-out test
-evasion/                  chunked_sleep.c  decoy_io.c  mimic_daemon.c  run_evasion.sh
-data/                     experiment data (main/, benign/, evasion/)
-results/                  tables (CSV/Markdown) and figures (PNG) written by analyze.py
-```
-
-## 4. How the pieces work
-
-### 4.1 Sleepers (`sleepers/`)
-
-Each sleeper: records its start time, sleeps `-d` seconds with one specific mechanism, records its
-**exact wake time**, burns CPU for `-b` ms, appends one row to the ground-truth CSV, exits.
-
-| Program | Sleep mechanism | Blocked in kernel function (typical `wchan`) |
-|---|---|---|
-| `nanosleep_sleeper` | `nanosleep()` | `hrtimer_nanosleep` |
-| `timerfd_sleeper` | `timerfd` + `epoll_wait()` + `read()` | `do_epoll_wait` |
-| `futex_sleeper` | `futex(FUTEX_WAIT)` with timeout | `futex_do_wait` |
-| `poll_sleeper` | `poll()` with timeout, no fds | `poll_schedule_timeout` |
-| `trigger_file_sleeper` | waits on `inotify` until a file appears (**no timer**, control case) | `inotify_read` |
-
-Options (all programs): `-d seconds -r run_id -n repetition -g ground_truth.csv -b burn_ms`
-(`-t trigger_file` for the control case). The runner copies the binaries to `/tmp/sleepmon/`
-because dropping a binary in `/tmp` is a typical malware behaviour and one detector signal.
-
-Benign programs (never in the ground truth): `benign_cron_like` (sleep, run a short job, repeat)
-and `benign_polling_loop` (wake every N ms, tiny work). `collect_benign.sh` runs three of each at
-different periods next to the machine's normal idle processes (shells, VS Code server, daemons) and
-saves `baseline_processes.txt` (output of `ps`) as the written-down benign baseline.
-
-### 4.2 Monitor (`monitor/monitor.c`) and the three observers
-
-Every second it walks `/proc/<PID>/` for every process (kernel threads and itself excluded) and writes one
-row. What it cannot read is written as `-1` (numbers) or `-` (text), so the *same program* is run as
-three observers by `scripts/common.sh`:
-
-| Observer | How it is started | Expected to see |
-|---|---|---|
-| `other` | as user `nobody` | `stat`, `status`, `cmdline` only |
-| `same` | as the user who runs the sleepers | also `io`, `fdinfo` (timerfd), `exe`, maybe `wchan` |
-| `root` | as root | also `syscall` and `/proc/PID/mem` (requested sleep length) |
-
-"Expected" is a hypothesis: the **observability table** (`results/observability_table.md`) reports
-what was actually readable, per sleep method and observer. The monitor tries every file for every
-observer, so surprises (e.g. `same` being able to read `syscall`) show up in the data.
-
-Root-only extra: `/proc/PID/syscall` gives the syscall number and raw arguments. For pointer arguments
-(`struct timespec` of `nanosleep`, `clock_nanosleep`, `ppoll`, `epoll_pwait2`, `futex`) the monitor reads the
-value from `/proc/PID/mem`; for `poll`/`epoll_wait` the timeout is a plain argument. Result: `sleep_req_ms`.
-For `timerfd` the remaining time is in `/proc/PID/fdinfo/<fd>` (`timerfd_ms`).
-
-Overhead: on exit (Ctrl-C/SIGTERM) the monitor writes `<csv>.overhead` with its own CPU seconds, CPU %,
-and maximum memory (MB).
-
-### 4.3 CSV schemas
-
-**`ground_truth.csv`** (one row per sleeper run, written by the sleepers)
-
-| Column | Meaning |
-|---|---|
-| `run_id, method, variant, duration_s, rep` | `variant` = `plain` or `evasive`; method = nanosleep, timerfd, futex, poll, trigger_file, chunked, decoy_io, mimic |
-| `pid` | PID of the sleeper |
-| `start_epoch, wake_epoch, burn_end_epoch` | Unix time (s) of start, **exact wake**, end of the CPU burn |
-| `wakeups` | number of times the process woke up before the real wake (cost to the attacker) |
-| `cpu_ms_pre_wake` | CPU ms used before the real wake |
-| `param` | e.g. `chunk_ms=200;work_us=300;place=home;tag=chunk200ms` |
-
-**`monitor_<observer>.csv`** (one row per process per sample)
-
-| Column | Source | Meaning |
-|---|---|---|
-| `ts` | clock | Unix time of the sample (s) |
-| `observer` | option `-l` | other / same / root |
-| `pid, ppid, comm, state, start_ticks, utime, stime, nthreads` | `stat` | `state` S = sleeping, R = running; CPU in clock ticks (1 tick = 10 ms) |
-| `start_epoch` | `stat` + `btime` | process start as Unix time |
-| `uid, vol_ctxt, nonvol_ctxt` | `status` | owner; voluntary / involuntary context switches |
-| `wchan` | `wchan` | kernel function the process is blocked in |
-| `rchar, wchar, syscr, syscw, read_bytes, write_bytes` | `io` | I/O counters |
-| `exe, cmd0` | `exe`, `cmdline` | executable path (can end in `(deleted)`), first command-line argument |
-| `timerfd_ms` | `fdinfo` | remaining time of an armed timerfd |
-| `syscall_nr, sleep_req_ms` | `syscall` + `mem` | syscall number; requested sleep length |
-
-**`alerts_<observer>.csv`** (written by `detectors`): `alert_ts, observer, detector, pid, start_ticks, comm, exe, asleep_s, detail`.
-One alert per (process, detector), at the first sample where the detector fires.
-**`features_<observer>.csv`**: the 13 features per sleeping row, used to train the tree.
-
-### 4.4 Detectors (`detectors/detectors.c`)
-
-The detector program **replays** a monitor CSV row by row in time order, exactly what a live monitor
-would see, and the alert time is the sample time. (The same code can be linked into the monitor; replay
-makes the experiments repeatable and lets all observers and detector settings be compared on identical data.)
-
-*Definition used by all detectors:* **`asleep_s`** = seconds the process has been in state `S` while its
-CPU ticks (`utime+stime`) did **not** change. A process that wakes up and uses CPU starts counting again at zero.
-
-**(a) Naive rule `naive_X`:** alert when `asleep_s >= X`. Run for X = 5, 10, 20, 30, 60 s.
-
-**(b) Born-dormant score `born_dormant`:** score = 1.0 x *dormant* + 1.0 x *timer-wait* + 1.5 x *origin*;
-alert when score >= 2.5 (`-w`). Signals:
-
-| Signal | Precise definition |
-|---|---|
-| *dormant* | `asleep_s >= 3` **and** CPU ticks since start <= 5 (50 ms) **and** (`rchar+wchar` <= 16384 bytes, or I/O not readable) |
-| *timer-wait* | `timerfd_ms >= 0`, or `sleep_req_ms >= 0`, or the syscall is a timeout-capable wait (nanosleep, clock_nanosleep, poll, ppoll, epoll_wait/pwait/pwait2, futex, select, pselect6), or `wchan` contains nanosleep / hrtimer / futex / poll / timerfd / schedule_timeout / select. Not evaluated (counts as 0) if nothing is readable. The control case (`inotify_read`) does **not** count. |
-| *origin* | executable (or, if unreadable, first argument) is in `/tmp/`, `/dev/shm/`, `/var/tmp/`; **or** executable is deleted; **or** parent PID is 1 and the path is under `/home/` or `/workspaces/` |
-
-Because *origin* alone weighs 1.5 and needs one more signal, the score can still fire for the `other` observer
-(dormant + origin). Parameters: `-m` (min dormant seconds), `-c` (max CPU ticks), `-s` (max I/O bytes), `-w` (threshold).
-
-**(c) Decision tree `tree`:** trained offline in Python (`train_tree.py`, scikit-learn, depth 4) on the 13
-features, one tree per observer, then written to `detectors/tree_rules.h` as nested C `if/else`.
-Features: `age_s, asleep_s, cpu_ticks, io_bytes, syscalls, vol_ctxt, nonvol_ctxt, nthreads, timer_wait,
-timerfd_ms, sleep_req_ms, origin, ppid1`. Positive label = a plain sleeper before its wake time; negative =
-benign data + all other processes. **Leave-one-method-out:** train on four sleep methods, test on the fifth
-(`results/lomo_results.csv`), done with all features and *without* `origin` (a stricter test, since every test
-sleeper runs from `/tmp`). The checked-in `tree_rules.h` is a hand-written starting tree so the project always compiles.
-
-### 4.5 Evasion (`evasion/`)
-
-An attacker who knows the detectors. Each trick is run from two places: `tmp` (binary in `/tmp/`) and `home`
-(binary in `~/.cache/sleepmon/`, no suspicious origin), plus a plain `nanosleep` baseline.
-
-| Trick | Program | What it does |
-|---|---|---|
-| Chunked sleeps | `chunked_sleep.c` | many short sleeps (`-c` ms, tested 50/200/1000) with 300 us of CPU work after each, so CPU ticks keep changing |
-| Decoy I/O | `decoy_io.c` | every second reads/writes 4 KB so the I/O counters grow like a normal program |
-| Mimicry | `mimic_daemon.c` | behaves exactly like `benign_polling_loop` (poll loop, tiny reads) until the hidden wake |
-
-For each trick and detector, `analyze.py` reports whether it evades, and the cost to the attacker (extra wake-ups,
-CPU ms and CPU % before the wake) in `results/evasion_cost.csv`.
 
 ### 4.6 Analysis (`analyze.py`)
 
@@ -208,7 +83,7 @@ Outputs in `results/`: `detection_summary.csv` (every cell of method x duration 
 `overhead.csv`, `lomo_results.csv`, `evasion_summary.csv`, `evasion_cost.csv`, and figures `fig_detection_rate.png`,
 `fig_lead_time_<dur>s.png`, `fig_false_positives.png`, `fig_evasion.png`.
 
-## 5. Known limitations (please read)
+## 5. Known Limitations
 
 - **1-second sampling:** states are sampled, so lead times have +-1 s error and anything shorter than a second can be missed.
 - **x86-64 only:** syscall numbers in `is_sleep_syscall` (detectors.c) and the `SYS_*` macros in the monitor assume x86-64.
@@ -228,12 +103,3 @@ Outputs in `results/`: `detection_summary.csv` (every cell of method x duration 
 - `nobody cannot execute bin/monitor`: the script installs a copy at `/usr/local/bin/sleepmon-monitor` automatically.
 - Old results in `data/main` are moved to `data/main.old.<timestamp>` before a new run.
 - Large CSVs: monitor CSVs of a one-hour run can be tens of MB; `gzip` them or commit only `results/` if the repository gets too big.
-
-## 7. Who did what
-
-| Person | Main work | Submission role |
-|---|---|---|
-| Ayesha | test programs, benign programs, runner script, evasive programs (`sleepers/`, `evasion/`, `run_experiments.sh`) | slides lead |
-| Amna | monitor, observability table, benign data, overhead (`monitor/`, `collect_benign.sh`) | repo / README lead |
-| Emaan | detectors, decision tree, false-positive counts (`detectors/`) | viva prep lead |
-| Adina | analysis, evasion results, tables and figures (`analyze.py`, `results/`) | report lead |
