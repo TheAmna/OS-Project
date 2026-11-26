@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# evasion/run_evasion.sh - adaptive-attacker experiments.
-# Runs the three evasive sleepers (chunked sleeps, decoy I/O, mimicry) plus a
-# plain nanosleep baseline, each from two places:
-#   place=tmp   binary lives in /tmp            (suspicious origin)
-#   place=home  binary lives in ~/.cache/...    (clean origin)
-# All variants of one repetition run at the same time.
-#
-#   evasion/run_evasion.sh                      # 30 s, 3 repetitions
-#   DURATION=15 REPS=1 evasion/run_evasion.sh   # quick test
-#
-# Output: data/evasion/ (same file layout as data/main/)
+# Evasion experiments: 3 evasive sleepers + plain nanosleep across /tmp & ~/.cache.
+# Usage:
+# evasion/run_evasion.sh                      # default: 30s, 3 reps
+# DURATION=15 REPS=1 evasion/run_evasion.sh   # quick run
+# Runs variants concurrently per rep and saves outputs to data/evasion/.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../scripts/common.sh"
 
@@ -18,7 +12,7 @@ REPS="${REPS:-3}"
 BURN_MS="${BURN_MS:-1000}"
 OUT="${OUT:-$ROOT/data/evasion}"
 
-# program | arguments | tag
+# program |arguments| tag
 VARIANTS=(
   "nanosleep_sleeper||baseline"
   "chunked_sleep|-c 50 -k 300|chunk50ms"
