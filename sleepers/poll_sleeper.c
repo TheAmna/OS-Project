@@ -1,4 +1,4 @@
-/* poll_sleeper.c - sleeps in poll() with no file descriptors and a timeout. */
+// poll_sleeper.c - sleeps in poll() with no file descriptors and a timeout. 
 #include "common.h"
 #include <poll.h>
 
@@ -17,7 +17,7 @@ int main(int argc, char **argv)
         double left = deadline - mono_s();
         if (left <= 0) break;
         int ms = (int)(left * 1000.0) + 1;
-        if (poll(NULL, 0, ms) == 0) break;   /* 0 = timeout expired */
+        if (poll(NULL, 0, ms) == 0) break; //0 = timeout expired 
     }
 
     double wake = now_epoch();
