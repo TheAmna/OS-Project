@@ -1,9 +1,5 @@
-/*
- * decoy_io.c - EVASION TRICK 2: fake activity. Every interval the program
- * does small reads/writes (to /dev/zero and /dev/null) so that its I/O
- * counters in /proc/PID/io keep growing like a normal program's.
- * Ground-truth: method=decoy_io, variant=evasive, param=interval_ms=..;io_bytes=..
- */
+// decoy_io.c - Evasion 2 (decoy I/O): periodic /dev/zero reads and /dev/null
+// writes to grow /proc/PID/io; ground truth: method=decoy_io, variant=evasive.
 #include "../sleepers/common.h"
 #include <poll.h>
 
