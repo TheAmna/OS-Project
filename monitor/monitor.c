@@ -1,20 +1,3 @@
-/*
- * monitor.c - the defender's eyes.
- *
- * Walks /proc/<PID>/ about once per second and writes one CSV row per process
- * per sample. Whatever the observer is NOT allowed to read is written as -1
- * (numbers) or "-" (text), so the same program can be run as three observers:
- *     other user | same user as the target | root
- *
- * Build:  gcc -O2 -Wall -o bin/monitor monitor/monitor.c
- * Run:    bin/monitor -l root -o out.csv -i 1 [-t total_seconds]
- * Stop:   Ctrl-C or SIGTERM (an overhead summary is written to out.csv.overhead)
- *
- * CSV columns (see README):
- * ts,observer,pid,ppid,uid,comm,state,start_ticks,start_epoch,utime,stime,
- * nthreads,vol_ctxt,nonvol_ctxt,wchan,rchar,wchar,syscr,syscw,read_bytes,
- * write_bytes,exe,cmd0,timerfd_ms,syscall_nr,sleep_req_ms
- */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -33,29 +16,26 @@
 #include <unistd.h>
 
 static volatile sig_atomic_t g_stop = 0;
-static long g_hz = 100;
-static double g_btime = 0;
-static pid_t g_self;
+static long g_hz = 100; // 1tick =10 ms
+static double g_btime = 0; //boot time
+static pid_t g_self; //monitors pid
 
 static void on_signal(int sig) { (void)sig; g_stop = 1; }
 
-static double now_epoch(void)
-{
+static double now_epoch(void){
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    clock_gettime(CLOCK_REALTIME, &ts); //normal clock for csv timestamps
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
-static double mono_s(void)
-{
+static double mono_s(void){
     struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
+    clock_gettime(CLOCK_MONOTONIC, &ts); //clock for time intervals, cant jump back
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
-/* Read a small /proc file into buf. Returns bytes read or -1 (e.g. EACCES). */
-static int read_small(const char *path, char *buf, size_t n)
-{
+/* reads a small /proc file into buf. Returns bytes read or -1 (e.g. EACCES). */
+static int read_small(const char *path, char *buf, size_t n){
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     ssize_t r = read(fd, buf, n - 1);
@@ -65,16 +45,13 @@ static int read_small(const char *path, char *buf, size_t n)
     return (int)r;
 }
 
-/* Make a string safe for our comma-separated, one-line-per-row format. */
-static void sanitize(char *s)
-{
+static void sanitize(char *s){ //replaces commans with _
     for (; *s; s++)
         if (*s == ',' || *s == '\n' || *s == '\r' || !isprint((unsigned char)*s))
             *s = '_';
 }
 
-static void read_boot_time(void)
-{
+static void read_boot_time(void){
     char buf[8192];
     if (read_small("/proc/stat", buf, sizeof buf) > 0) {
         char *p = strstr(buf, "\nbtime ");
@@ -85,8 +62,7 @@ static void read_boot_time(void)
 }
 
 /* Read a struct timespec (two 64-bit values) from another process's memory. */
-static int read_remote_timespec(pid_t pid, unsigned long addr, long long *sec, long long *nsec)
-{
+static int read_remote_timespec(pid_t pid, unsigned long addr, long long *sec, long long *nsec){
     char path[64];
     snprintf(path, sizeof path, "/proc/%d/mem", (int)pid);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
@@ -103,28 +79,21 @@ static int read_remote_timespec(pid_t pid, unsigned long addr, long long *sec, l
 static long ts_to_ms(long long s, long long ns) { return (long)(s * 1000 + ns / 1000000); }
 
 /* Remaining time until an ABSOLUTE timespec on clock `clk`, in ms. */
-static long abs_to_remaining_ms(clockid_t clk, long long s, long long ns)
-{
+static long abs_to_remaining_ms(clockid_t clk, long long s, long long ns){
     struct timespec now;
     if (clock_gettime(clk, &now) != 0) return -1;
     long long diff_ms = (s - now.tv_sec) * 1000 + (ns - now.tv_nsec) / 1000000;
     return diff_ms < 0 ? 0 : (long)diff_ms;
 }
 
-/*
- * ROOT-ONLY EXTRA: /proc/PID/syscall tells which syscall the process is
- * blocked in and its raw arguments. For pointer arguments (struct timespec)
- * we read the value out of /proc/PID/mem to recover the requested sleep time.
- */
-static void read_syscall(pid_t pid, int *nr, long *req_ms)
-{
+// func takes PID tells which syscall its in and requested sleep time
+static void read_syscall(pid_t pid, int *nr, long *req_ms){
     char path[64], buf[256];
     *nr = -1;
     *req_ms = -1;
     snprintf(path, sizeof path, "/proc/%d/syscall", (int)pid);
     if (read_small(path, buf, sizeof buf) <= 0) return;
     if (strncmp(buf, "running", 7) == 0) { *nr = -2; return; }
-
     long long n;
     unsigned long a[6] = {0};
     if (sscanf(buf, "%lld %lx %lx %lx %lx %lx %lx", &n,
@@ -132,9 +101,8 @@ static void read_syscall(pid_t pid, int *nr, long *req_ms)
         return;
     *nr = (int)n;
     if (n < 0) return;
-
     long long s, ns;
-#ifdef SYS_nanosleep
+#ifdef SYS_nanosleep //ifdef means only compile when the system defines sys nanosleep
     if (n == SYS_nanosleep) {                       /* (req, rem)            */
         if (a[0] && read_remote_timespec(pid, a[0], &s, &ns) == 0) *req_ms = ts_to_ms(s, ns);
         return;
@@ -195,8 +163,7 @@ static void read_syscall(pid_t pid, int *nr, long *req_ms)
 }
 
 /* Remaining time of the first armed timerfd, from /proc/PID/fdinfo/N. */
-static long read_timerfd_ms(pid_t pid)
-{
+static long read_timerfd_ms(pid_t pid){
     char dirpath[64];
     snprintf(dirpath, sizeof dirpath, "/proc/%d/fd", (int)pid);
     DIR *d = opendir(dirpath);
@@ -226,17 +193,14 @@ static long read_timerfd_ms(pid_t pid)
     return best;
 }
 
-static long parse_kv(const char *buf, const char *key)
-{
+static long parse_kv(const char *buf, const char *key){
     const char *p = strstr(buf, key);
     return p ? atol(p + strlen(key)) : -1;
 }
 
 /* Sample one process and print one CSV row. Returns 1 if a row was written. */
-static int sample_process(FILE *out, double ts, const char *observer, pid_t pid)
-{
+static int sample_process(FILE *out, double ts, const char *observer, pid_t pid){
     char path[64], buf[8192];
-
     /* ---- /proc/PID/stat : readable by everyone ---- */
     snprintf(path, sizeof path, "/proc/%d/stat", (int)pid);
     if (read_small(path, buf, sizeof buf) <= 0) return 0;
@@ -249,7 +213,6 @@ static int sample_process(FILE *out, double ts, const char *observer, pid_t pid)
     memcpy(comm, fp + 1, clen);
     comm[clen] = '\0';
     sanitize(comm);
-
     char state = '?';
     int ppid = -1;
     unsigned long utime = 0, stime = 0;
@@ -307,7 +270,6 @@ static int sample_process(FILE *out, double ts, const char *observer, pid_t pid)
     int sys_nr;
     long req_ms;
     read_syscall(pid, &sys_nr, &req_ms);
-
     fprintf(out,
         "%.3f,%s,%d,%d,%ld,%s,%c,%llu,%.2f,%lu,%lu,%ld,%ld,%ld,%s,"
         "%ld,%ld,%ld,%ld,%ld,%ld,%s,%s,%ld,%d,%ld\n",
@@ -318,8 +280,7 @@ static int sample_process(FILE *out, double ts, const char *observer, pid_t pid)
     return 1;
 }
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv){
     const char *out_path = "monitor.csv", *label = "same";
     double interval = 1.0, total = 0;
     int o;
@@ -337,7 +298,6 @@ int main(int argc, char **argv)
         }
     }
     if (interval <= 0.05) interval = 0.05;
-
     FILE *out = fopen(out_path, "w");
     if (!out) { perror("fopen output"); return 1; }
     static char iobuf[1 << 16];
@@ -353,7 +313,6 @@ int main(int argc, char **argv)
 
     g_self = getpid();
     read_boot_time();
-
     double t0 = mono_s(), next = t0;
     long samples = 0, rows = 0;
     while (!g_stop) {
@@ -371,7 +330,6 @@ int main(int argc, char **argv)
         }
         fflush(out);
         samples++;
-
         if (total > 0 && mono_s() - t0 >= total) break;
         next += interval;                               /* absolute schedule: no drift */
         struct timespec at = { .tv_sec = (time_t)next,
