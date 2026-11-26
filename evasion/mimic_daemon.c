@@ -1,10 +1,5 @@
-/*
- * mimic_daemon.c - EVASION TRICK 3: behave like a normal polling daemon.
- * Wakes every interval, reads /proc/self/stat, writes a few bytes, and goes
- * back to poll(), exactly like sleepers/benign_polling_loop.c, until the
- * hidden wake time arrives.
- * Ground-truth: method=mimic, variant=evasive, param=interval_ms=..
- */
+// mimic_daemon.c - Evasion 3 (mimicry): polls like benign_polling_loop.c until
+// wake time; ground truth: method=mimic, variant=evasive.
 #include "../sleepers/common.h"
 #include <poll.h>
 
