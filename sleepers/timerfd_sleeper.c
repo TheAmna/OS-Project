@@ -1,7 +1,5 @@
-/*
- * timerfd_sleeper.c - waits on a timerfd with epoll_wait(), then read()s it.
- * The kernel exposes the remaining time of a timerfd in /proc/PID/fdinfo.
- */
+// timerfd_sleeper.c - waits on a timerfd with epoll_wait(), then read()s it. 
+// The kernel exposes the remaining time of a timerfd in /proc/PID/fdinfo.
 #include "common.h"
 #include <stdint.h>
 #include <sys/epoll.h>
